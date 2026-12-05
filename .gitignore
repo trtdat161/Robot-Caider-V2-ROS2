@@ -1,0 +1,15 @@
+# VS Code
+.vscode/
+*.vc.db
+
+# Python
+__pycache__/
+*.pyc
+
+# ROS2
+build/
+install/
+log/
+
+# Environment
+.env
