@@ -61,7 +61,7 @@ class CaiderHardwareBridge(Node):
         # Timer: continuously check ESP32 responses
         self.serial_timer = self.create_timer(
             0.05,
-            self.read_serial_data
+            self.read_serial_data # cu 0.5s la goi lai ham
         )
 
         self.allowed_commands = {
@@ -102,9 +102,7 @@ class CaiderHardwareBridge(Node):
             # ghi log vao ros2 Log này xác nhận chương trình đã thực hiện lệnh ghi dữ liệu, chưa chứng minh ESP32 đã thực thi
 
         except serial.SerialException as error:
-            self.get_logger().error(
-                f'UART write error: {error}'
-            )
+            self.get_logger().error(f'UART write error: {error}')
 
     # Method tiếp theo: read_serial_data() Đây là phần giao tiếp theo chiều ngược lại: ESP32 → ROS 2
     def read_serial_data(self):
@@ -126,11 +124,46 @@ class CaiderHardwareBridge(Node):
                         errors='replace', # Nếu gặp byte không giải mã được thì thay bằng ký tự thay thế thay vì phát sinh lỗi giải mã.
                     ).strip()
 
-        
+                    if response_text:
+                        status_msg = String()
+                        status_msg.data = response_text # Message String của ROS 2 có trường dữ liệu tên là data
+                        
+                        # publish message lên ROS 2 Topic.
+                        self.status_publisher.publish( 
+                            status_msg
+                        )
+                        # goi lai thuoc tinh status_publisher vaf su dung .publish của Publisher object do ROS 2 cung cấp
+
+                        self.get_logger().info(f'ESP32 response {response_text}')
+
+        except serial.SerialException as error:
+            self.get_logger().error(f'UART read error: {error}')
+
+
+    # dọn dẹp tài nguyên khi ROS 2 Node kết thúc.
+    def destroy_node(self):
+        # Đóng kết nối UART
+        if self.serial_connection is not None:
+            self.serial_connection.close()
+
+        super().destroy_node()
+
 
 
 def main(args=None):
 
+    rclpy.init(args=args)
+
+    node = CaiderHardwareBridge()
+    try:
+        rclpy.spin(node)
+
+    except KeyboardInterrupt:
+        pass
+
+    finally: # dọn dẹp tài nguyên khi ROS 2 Node kết thúc.
+        node.destroy_node()
+        rclpy.shutdown()
 
 if __name__ == '__main__':
     main()
